@@ -129,8 +129,23 @@ import './styles.scss'
 | `ariaValuemin`             | `number`                                                       | `0`           | accessibility: Defines the minimum allowed value for a range                                                                  |
 | `ariaValuemax`             | `number`                                                       | `100`         | accessibility: Defines the maximum allowed value for a range                                                                  |
 | `ariaValuetext`            | `number`                                                       | `null`        | accessibility: Defines the human readable text alternative of aria-valuenow (defaults to completed if not passed)             |
+| `ariaLabel`                | `string`                                                       | `"Progress"`  | accessibility: accessible name of the progress bar (the `aria-label` attribute). Overrides the default `"Progress"`            |
+| `ariaLabelledBy`           | `string`                                                       |               | accessibility: id of an element that labels the progress bar (the `aria-labelledby` attribute). Takes precedence over `ariaLabel` |
 | `customLabelStyles`            |  CSS.Properties                                                     |         | custom CSS properties for a label           |
 | `isIndeterminate`            |  boolean                                                     |   `false`      | indeterminate progress bar           | 
+
+## Accessibility
+
+The bar renders with `role="progressbar"`, so it needs an accessible name. By default it is labelled `"Progress"`; give it a meaningful name for your context, or point `ariaLabelledBy` at a visible label:
+
+```jsx
+<span id="upload-label">Upload progress</span>
+<ProgressBar completed={60} ariaLabelledBy="upload-label" />
+// or simply:
+<ProgressBar completed={60} ariaLabel="Upload progress" />
+```
+
+When the completed part is too narrow to fit the label (e.g. a low percentage with the default inside alignment), the label is placed just outside the completed part, on the track, in the bar's color — instead of overflowing or being clipped.
 
 ## License
 

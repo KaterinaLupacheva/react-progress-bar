@@ -26,6 +26,8 @@ export type ProgressBarProps = {
   ariaValuemin?: number;
   ariaValuemax?: number;
   ariaValuetext?: number | null;
+  ariaLabel?: string;
+  ariaLabelledBy?: string;
   maxCompleted?: number;
   customLabel?: string;
   animateOnRender?: boolean;
@@ -35,6 +37,9 @@ export type ProgressBarProps = {
   initCompletedOnAnimation?: string | number;
   isIndeterminate?: boolean;
 };
+
+const useIsomorphicLayoutEffect =
+  typeof window !== "undefined" ? React.useLayoutEffect : React.useEffect;
 
 function ProgressBar({
   bgColor = "#6a1b9a",
@@ -50,6 +55,8 @@ function ProgressBar({
   ariaValuemin = 0,
   ariaValuemax = 100,
   ariaValuetext = null,
+  ariaLabel,
+  ariaLabelledBy,
   maxCompleted = 100,
   animateOnRender = false,
   initCompletedOnAnimation = 0,
@@ -112,6 +119,7 @@ function ProgressBar({
     width: width,
     margin: margin,
     overflow: "hidden",
+    position: "relative",
   };
 
   const fillerStyles: React.CSSProperties = {
@@ -150,6 +158,63 @@ function ProgressBar({
 
   const labelStr = customLabel ? customLabel : completedStr;
 
+  const barContainerRef = React.useRef<HTMLDivElement>(null);
+  const labelRef = React.useRef<HTMLSpanElement>(null);
+  const [labelOutsideFill, setLabelOutsideFill] = React.useState(false);
+
+  useIsomorphicLayoutEffect(() => {
+    const container = barContainerRef.current;
+    const label = labelRef.current;
+    if (
+      !container ||
+      !label ||
+      labelAlignment === "outside" ||
+      isIndeterminate ||
+      !isLabelVisible
+    ) {
+      setLabelOutsideFill(false);
+      return;
+    }
+    const measure = () => {
+      const containerWidth = container.clientWidth;
+      const labelWidth = label.getBoundingClientRect().width;
+      if (!containerWidth || !labelWidth) {
+        return;
+      }
+      const ratio = maxCompleted
+        ? Number(completed) / maxCompleted
+        : parseFloat(fillerWidth) / 100;
+      const fillerPx =
+        containerWidth * (isNaN(ratio) ? 0 : Math.min(Math.max(ratio, 0), 1));
+      setLabelOutsideFill(labelWidth + 5 > fillerPx);
+    };
+    measure();
+    let observer: ResizeObserver | undefined;
+    if (typeof ResizeObserver !== "undefined") {
+      observer = new ResizeObserver(measure);
+      observer.observe(container);
+    }
+    return () => observer?.disconnect();
+  }, [
+    labelStr,
+    fillerWidth,
+    labelAlignment,
+    isIndeterminate,
+    isLabelVisible,
+  ]);
+
+  const labelOutsideFillStyles: React.CSSProperties = {
+    position: "absolute",
+    top: "50%",
+    transform: "translateY(-50%)",
+    whiteSpace: "nowrap",
+    ...(dir === "rtl"
+      ? { right: `calc(${fillerWidth} + 5px)` }
+      : { left: `calc(${fillerWidth} + 5px)` }),
+  };
+
+  const ariaValueNow = parseFloat(String(completed));
+
   React.useEffect(() => {
     if (animateOnRender && !isIndeterminate) {
       requestAnimationFrame(() => setInitWidth(fillerWidth));
@@ -162,21 +227,33 @@ function ProgressBar({
       className={className}
       dir={dir}
       role="progressbar"
-      aria-valuenow={isIndeterminate ? undefined : parseFloat(labelStr)}
+      aria-label={ariaLabelledBy ? undefined : ariaLabel ?? "Progress"}
+      aria-labelledby={ariaLabelledBy}
+      aria-valuenow={
+        isIndeterminate || isNaN(ariaValueNow) ? undefined : ariaValueNow
+      }
       aria-valuemin={ariaValuemin}
       aria-valuemax={ariaValuemax}
       aria-valuetext={`${ariaValuetext === null ? labelStr : ariaValuetext}`}
     >
       <div
-        style={barContainerClassName ? undefined : containerStyles}
+        ref={barContainerRef}
+        style={
+          barContainerClassName
+            ? labelOutsideFill
+              ? { position: "relative" }
+              : undefined
+            : containerStyles
+        }
         className={barContainerClassName}
       >
         <div
           style={completedClassName ? undefined : fillerStyles}
           className={completedClassName}
         >
-          {labelAlignment !== "outside" && (
+          {labelAlignment !== "outside" && !labelOutsideFill && (
             <span
+              ref={labelRef}
               style={labelClassName ? undefined : labelStyles}
               className={labelClassName}
             >
@@ -184,6 +261,19 @@ function ProgressBar({
             </span>
           )}
         </div>
+        {labelAlignment !== "outside" && labelOutsideFill && (
+          <span
+            ref={labelRef}
+            style={
+              labelClassName
+                ? labelOutsideFillStyles
+                : { ...labelStyles, ...labelOutsideFillStyles, color: bgColor }
+            }
+            className={labelClassName}
+          >
+            {labelStr}
+          </span>
+        )}
       </div>
       {labelAlignment === "outside" && (
         <span
